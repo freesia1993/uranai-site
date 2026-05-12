@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>星の導き占い — Stellar Oracle</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;500;700&family=Cinzel+Decorative:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* ===== Variables ===== */
+        :root {
+            --bg-deep:    #04041a;
+            --bg-mid:     #0c0a2e;
+            --bg-light:   #180840;
+            --gold:       #f0c040;
+            --gold-dim:   #a07820;
+            --purple:     #9b50e0;
+            --purple-dim: rgba(155,80,224,0.35);
+            --blue:       #4080ff;
+            --text-hi:    #ede8ff;
+            --text-lo:    #9080b0;
+            --card-bg:    rgba(16,10,48,0.72);
+            --card-border:rgba(155,80,224,0.28);
+            --star-on:    #f0c040;
+            --star-off:   #2e1a50;
+            --radius-lg:  20px;
+            --radius-md:  14px;
+        }
+
+        /* ===== Reset / Base ===== */
+        *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Noto Serif JP', serif;
+            background: var(--bg-deep);
+            color: var(--text-hi);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ===== Star Canvas ===== */
+        #starCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* ===== Page wrapper ===== */
+        .wrapper {
+            position: relative;
+            z-index: 1;
+            min-height: 100vh;
+            padding: 0 16px 60px;
+        }
+
+        /* ===== Page transitions ===== */
+        .page { display: none; }
+        .page.active {
+            display: block;
+            animation: pageIn 0.7s ease both;
+        }
+        @keyframes pageIn {
+            from { opacity:0; transform:translateY(24px); }
+            to   { opacity:1; transform:translateY(0); }
+        }
+
+        /* ===== Loading Overlay ===== */
+        .loading-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(4,4,26,0.92);
+            z-index: 200;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+        }
+        .loading-overlay.active { display: flex; }
+
+        .loading-orb {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #c080ff, #4020a0 60%, transparent);
+            box-shadow: 0 0 50px rgba(155,80,224,0.7), 0 0 100px rgba(64,128,255,0.3);
+            animation: orbPulse 1.6s ease-in-out infinite;
+        }
+        @keyframes orbPulse {
+            0%,100% { transform:scale(0.85); opacity:0.7; }
+            50%      { transform:scale(1.15); opacity:1; }
+        }
+        .loading-text {
+            font-size: 0.88rem;
+            letter-spacing: 0.3em;
+            color: var(--text-lo);
+            animation: textBlink 1.6s ease-in-out infinite;
+        }
+        @keyframes textBlink {
+            0%,100% { opacity:0.5; }
+            50%      { opacity:1; }
+        }
+
+        /* ===== Site Header ===== */
+        .site-header {
+            text-align: center;
+            padding: 44px 20px 32px;
+        }
+        .moon-icon {
+            font-size: 3.2rem;
+            display: block;
+            margin-bottom: 14px;
+            animation: moonGlow 3s ease-in-out infinite;
+            filter: drop-shadow(0 0 12px rgba(240,192,64,0.6));
+        }
+        @keyframes moonGlow {
+            0%,100% { filter:drop-shadow(0 0 10px rgba(240,192,64,0.5)); }
+            50%      { filter:drop-shadow(0 0 28px rgba(240,192,64,1)); }
+        }
+        .site-title {
+            font-family: 'Cinzel Decorative', cursive;
+            font-size: clamp(1.5rem, 6vw, 2.8rem);
+            background: linear-gradient(120deg, #f0c040 0%, #e080ff 50%, #60a0ff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: 0.06em;
+            line-height: 1.2;
+            margin-bottom: 8px;
+        }
+        .site-sub {
+            font-size: 0.82rem;
+            letter-spacing: 0.3em;
+            color: var(--text-lo);
+        }
+
+        /* ===== Form Card ===== */
+        .form-card {
+            max-width: 480px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-lg);
+            padding: 36px 28px 32px;
+            backdrop-filter: blur(12px);
+            box-shadow:
+                0 8px 48px rgba(155,80,224,0.18),
+                inset 0 1px 0 rgba(255,255,255,0.07);
+        }
+
+        .form-section { margin-bottom: 30px; }
+
+        .form-label {
+            display: block;
+            font-size: 0.78rem;
+            letter-spacing: 0.2em;
+            color: var(--text-lo);
+            margin-bottom: 12px;
+        }
+        .form-label .ico { margin-right: 6px; color: var(--gold); }
+
+        /* Date selects */
+        .date-row {
+            display: flex;
+            gap: 10px;
+        }
+        .date-row select {
+            flex: 1;
+            background: rgba(8,4,28,0.9);
+            border: 1px solid rgba(155,80,224,0.35);
+            border-radius: var(--radius-md);
+            color: var(--text-hi);
+            padding: 12px 6px;
+            font-family: 'Noto Serif JP', serif;
+            font-size: 0.92rem;
+            text-align: center;
+            cursor: pointer;
+            appearance: none;
+            transition: border-color 0.25s, box-shadow 0.25s;
+        }
+        .date-row select option { background: #12083a; }
+        .date-row select:focus {
+            outline: none;
+            border-color: var(--purple);
+            box-shadow: 0 0 14px rgba(155,80,224,0.3);
+        }
+
+        /* Gender radio */
+        .gender-row {
+            display: flex;
+            gap: 10px;
+        }
+        .gender-opt { flex: 1; }
+        .gender-opt input[type="radio"] { display: none; }
+        .gender-opt label {
+            display: block;
+            text-align: center;
+            padding: 12px 6px;
+            background: rgba(8,4,28,0.9);
+            border: 1px solid rgba(155,80,224,0.35);
+            border-radius: var(--radius-md);
+            font-size: 0.88rem;
+            cursor: pointer;
+            transition: all 0.25s;
+            user-select: none;
+        }
+        .gender-opt input:checked + label {
+            background: rgba(155,80,224,0.22);
+            border-color: var(--purple);
+            color: #fff;
+            box-shadow: 0 0 14px rgba(155,80,224,0.3);
+        }
+        .gender-opt label:hover { border-color: var(--purple); }
+
+        /* Submit button */
+        .btn-fortune {
+            width: 100%;
+            padding: 18px;
+            margin-top: 8px;
+            background: linear-gradient(130deg, #6020b8, #3850c8);
+            border: none;
+            border-radius: 50px;
+            color: #fff;
+            font-family: 'Noto Serif JP', serif;
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: 0.22em;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.2s, box-shadow 0.3s;
+        }
+        .btn-fortune::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 60%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+            transform: skewX(-20deg);
+            transition: left 0.5s;
+        }
+        .btn-fortune:hover::after { left: 150%; }
+        .btn-fortune:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 36px rgba(112,48,200,0.6), 0 0 72px rgba(64,96,200,0.25);
+        }
+        .btn-fortune:active { transform: translateY(0); }
+
+        /* ===== Result Page ===== */
+        .result-wrap { max-width: 580px; margin: 0 auto; }
+
+        /* Result header */
+        .result-header {
+            text-align: center;
+            padding: 32px 16px 24px;
+        }
+        .zodiac-symbol {
+            font-size: 4.5rem;
+            display: block;
+            margin-bottom: 10px;
+            animation: symbolFloat 4s ease-in-out infinite;
+        }
+        @keyframes symbolFloat {
+            0%,100% { transform:translateY(0) rotate(-4deg); }
+            50%      { transform:translateY(-12px) rotate(4deg); }
+        }
+        .zodiac-name-big {
+            font-size: 1.55rem;
+            color: var(--gold);
+            letter-spacing: 0.22em;
+            text-shadow: 0 0 20px rgba(240,192,64,0.5);
+        }
+        .user-meta {
+            margin-top: 8px;
+            font-size: 0.8rem;
+            color: var(--text-lo);
+            letter-spacing: 0.08em;
+        }
+
+        /* Cards shared */
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-lg);
+            padding: 26px 24px;
+            margin-bottom: 14px;
+            backdrop-filter: blur(12px);
+            position: relative;
+            overflow: hidden;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--purple-dim), transparent);
+        }
+        .card-label {
+            font-size: 0.72rem;
+            letter-spacing: 0.28em;
+            color: var(--text-lo);
+            margin-bottom: 16px;
+            text-align: center;
+        }
+
+        /* Overall card */
+        .overall-card { text-align: center; }
+        .overall-card::before {
+            background: linear-gradient(90deg, transparent, var(--gold-dim), transparent);
+        }
+        .rank-badge {
+            display: inline-block;
+            padding: 3px 20px;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: 0.2em;
+            margin: 8px 0 14px;
+        }
+        .rank-5 { background:rgba(240,192,64,0.18); color:#f0c040; border:1px solid rgba(240,192,64,0.5); }
+        .rank-4 { background:rgba(96,200,120,0.18); color:#60c878; border:1px solid rgba(96,200,120,0.5); }
+        .rank-3 { background:rgba(80,160,255,0.18); color:#80b8ff; border:1px solid rgba(80,160,255,0.5); }
+        .rank-2 { background:rgba(180,140,220,0.18); color:#c0a8e8; border:1px solid rgba(180,140,220,0.4); }
+        .rank-1 { background:rgba(120,100,160,0.15); color:#a090c0; border:1px solid rgba(120,100,160,0.4); }
+
+        .stars-lg {
+            font-size: 2.1rem;
+            letter-spacing: 6px;
+        }
+        .stars-sm {
+            font-size: 1.05rem;
+            letter-spacing: 3px;
+        }
+        .s-on { color: var(--star-on); }
+        .s-off { color: var(--star-off); }
+
+        /* Category grid */
+        .cat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        .cat-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-md);
+            padding: 20px 12px;
+            backdrop-filter: blur(12px);
+            text-align: center;
+            transition: transform 0.25s, box-shadow 0.25s;
+        }
+        .cat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 28px rgba(155,80,224,0.2);
+        }
+        .cat-icon { font-size: 1.7rem; margin-bottom: 6px; }
+        .cat-name {
+            font-size: 0.7rem;
+            letter-spacing: 0.18em;
+            color: var(--text-lo);
+            margin-bottom: 8px;
+        }
+
+        /* Lucky card */
+        .lucky-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin-top: 10px;
+        }
+        .lucky-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .lucky-key {
+            font-size: 0.73rem;
+            letter-spacing: 0.1em;
+            color: var(--text-lo);
+            min-width: 110px;
+        }
+        .lucky-val { font-size: 0.95rem; }
+        .color-dot {
+            display: inline-block;
+            width: 14px; height: 14px;
+            border-radius: 50%;
+            margin-right: 8px;
+            vertical-align: middle;
+            border: 1px solid rgba(255,255,255,0.25);
+            box-shadow: 0 0 8px currentColor;
+        }
+
+        /* Daily message card */
+        .msg-card {
+            background: linear-gradient(135deg, rgba(96,32,184,0.2), rgba(48,80,200,0.2));
+            border: 1px solid rgba(155,80,224,0.35);
+            border-radius: var(--radius-lg);
+            padding: 28px 24px;
+            margin-bottom: 14px;
+            backdrop-filter: blur(12px);
+            position: relative;
+        }
+        .msg-card::before {
+            content: '✦';
+            position: absolute;
+            top: -14px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-deep);
+            padding: 0 12px;
+            color: var(--gold);
+            font-size: 1.1rem;
+        }
+        .msg-text {
+            font-size: 0.94rem;
+            line-height: 2;
+            text-align: center;
+            color: var(--text-hi);
+        }
+
+        /* Back button */
+        .btn-back {
+            display: block;
+            max-width: 280px;
+            margin: 10px auto 0;
+            padding: 14px;
+            background: transparent;
+            border: 1px solid rgba(155,80,224,0.4);
+            border-radius: 50px;
+            color: var(--text-lo);
+            font-family: 'Noto Serif JP', serif;
+            font-size: 0.88rem;
+            letter-spacing: 0.18em;
+            cursor: pointer;
+            transition: all 0.25s;
+            text-align: center;
+            width: 100%;
+        }
+        .btn-back:hover {
+            border-color: var(--purple);
+            color: var(--text-hi);
+            box-shadow: 0 0 20px rgba(155,80,224,0.2);
+        }
+
+        /* ===== Responsive ===== */
+        @media (max-width: 380px) {
+            .form-card { padding: 28px 16px 24px; }
+            .date-row select { font-size: 0.82rem; padding: 10px 4px; }
+            .gender-opt label { font-size: 0.8rem; padding: 10px 4px; }
+            .stars-lg { font-size: 1.7rem; letter-spacing: 4px; }
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="starCanvas"></canvas>
+
+<!-- Loading overlay -->
+<div id="loadingOverlay" class="loading-overlay">
+    <div class="loading-orb"></div>
+    <p class="loading-text">星の導きを読んでいます…</p>
+</div>
+
+<div class="wrapper">
+
+    <!-- ===== Page: Input ===== -->
+    <div id="page-input" class="page active">
+        <header class="site-header">
+            <span class="moon-icon">🌙</span>
+            <h1 class="site-title">Stellar Oracle</h1>
+            <p class="site-sub">星 の 導 き 占 い</p>
+        </header>
+
+        <div class="form-card">
+            <div class="form-section">
+                <label class="form-label">
+                    <span class="ico">✦</span>生 年 月 日
+                </label>
+                <div class="date-row">
+                    <select id="sel-year"  aria-label="年を選択"></select>
+                    <select id="sel-month" aria-label="月を選択"></select>
+                    <select id="sel-day"   aria-label="日を選択"></select>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <label class="form-label">
+                    <span class="ico">✦</span>性 別
+                </label>
+                <div class="gender-row">
+                    <div class="gender-opt">
+                        <input type="radio" id="g-m" name="gender" value="male">
+                        <label for="g-m">♂ 男性</label>
+                    </div>
+                    <div class="gender-opt">
+                        <input type="radio" id="g-f" name="gender" value="female">
+                        <label for="g-f">♀ 女性</label>
+                    </div>
+                    <div class="gender-opt">
+                        <input type="radio" id="g-o" name="gender" value="other">
+                        <label for="g-o">✧ その他</label>
+                    </div>
+                </div>
+            </div>
+
+            <button id="btn-fortune" class="btn-fortune">
+                ✨ &nbsp;星 に 問 い か け る&nbsp; ✨
+            </button>
+        </div>
+    </div><!-- /page-input -->
+
+    <!-- ===== Page: Result ===== -->
+    <div id="page-result" class="page">
+        <div class="result-wrap">
+
+            <header class="result-header">
+                <span id="r-symbol" class="zodiac-symbol"></span>
+                <div id="r-zodiac"  class="zodiac-name-big"></div>
+                <div id="r-meta"    class="user-meta"></div>
+            </header>
+
+            <!-- Overall fortune -->
+            <div class="card overall-card">
+                <div class="card-label">✦ &nbsp;TODAY'S FORTUNE&nbsp; ✦</div>
+                <div id="r-overall-stars" class="stars-lg"></div>
+                <div id="r-rank" class="rank-badge"></div>
+                <p  id="r-overall-msg" style="font-size:0.9rem;line-height:1.9;color:var(--text-lo);margin-top:8px;"></p>
+            </div>
+
+            <!-- 4-category grid -->
+            <div class="cat-grid">
+                <div class="cat-card">
+                    <div class="cat-icon">💕</div>
+                    <div class="cat-name">恋 愛 運</div>
+                    <div id="r-love"   class="stars-sm"></div>
+                </div>
+                <div class="cat-card">
+                    <div class="cat-icon">💼</div>
+                    <div class="cat-name">仕 事 運</div>
+                    <div id="r-work"   class="stars-sm"></div>
+                </div>
+                <div class="cat-card">
+                    <div class="cat-icon">💰</div>
+                    <div class="cat-name">金 運</div>
+                    <div id="r-money"  class="stars-sm"></div>
+                </div>
+                <div class="cat-card">
+                    <div class="cat-icon">🌿</div>
+                    <div class="cat-name">健 康 運</div>
+                    <div id="r-health" class="stars-sm"></div>
+                </div>
+            </div>
+
+            <!-- Lucky info -->
+            <div class="card">
+                <div class="card-label">✦ &nbsp;LUCKY&nbsp; ✦</div>
+                <div class="lucky-list">
+                    <div class="lucky-row">
+                        <span class="lucky-key">🎨 ラッキーカラー</span>
+                        <span id="r-color" class="lucky-val"></span>
+                    </div>
+                    <div class="lucky-row">
+                        <span class="lucky-key">🔮 ラッキーアイテム</span>
+                        <span id="r-item"  class="lucky-val"></span>
+                    </div>
+                    <div class="lucky-row">
+                        <span class="lucky-key">🔢 ラッキーナンバー</span>
+                        <span id="r-num"   class="lucky-val"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Daily message -->
+            <div class="msg-card">
+                <p id="r-msg" class="msg-text"></p>
+            </div>
+
+            <button id="btn-back" class="btn-back">← もう一度占う</button>
+
+        </div>
+    </div><!-- /page-result -->
+
+</div><!-- /wrapper -->
+
+<script>
+/* =====================================================
+   1. STAR CANVAS BACKGROUND
+   ===================================================== */
+(function () {
+    const canvas = document.getElementById('starCanvas');
+    const ctx    = canvas.getContext('2d');
+    let stars = [], shooters = [];
+
+    function resize() {
+        canvas.width  = window.innerWidth;
+        canvas.height = window.innerHeight;
+        buildStars();
+    }
+
+    function buildStars() {
+        stars = [];
+        const n = Math.floor(canvas.width * canvas.height / 2800);
+        for (let i = 0; i < n; i++) {
+            stars.push({
+                x:  Math.random() * canvas.width,
+                y:  Math.random() * canvas.height,
+                r:  Math.random() * 1.4 + 0.25,
+                ph: Math.random() * Math.PI * 2,
+                sp: Math.random() * 0.008 + 0.003,
+            });
+        }
+    }
+
+    let t = 0;
+    function draw() {
+        t += 0.016;
+
+        /* background gradient */
+        const bg = ctx.createLinearGradient(0, 0, canvas.width * 0.6, canvas.height);
+        bg.addColorStop(0,   '#04041a');
+        bg.addColorStop(0.5, '#0c0a2e');
+        bg.addColorStop(1,   '#180838');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        /* subtle nebula blobs */
+        [[0.15, 0.25, 180, 'rgba(80,40,160,0.08)'],
+         [0.75, 0.55, 220, 'rgba(40,60,180,0.07)'],
+         [0.45, 0.80, 150, 'rgba(100,20,140,0.06)']
+        ].forEach(([rx, ry, size, col]) => {
+            const gx = ctx.createRadialGradient(
+                canvas.width * rx, canvas.height * ry, 0,
+                canvas.width * rx, canvas.height * ry, size);
+            gx.addColorStop(0, col);
+            gx.addColorStop(1, 'transparent');
+            ctx.fillStyle = gx;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        });
+
+        /* stars */
+        stars.forEach(s => {
+            const a = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * s.sp * 60 + s.ph));
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(220,210,255,${a})`;
+            ctx.fill();
+            if (s.r > 1.0) {
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r * 3, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(180,150,255,${a * 0.12})`;
+                ctx.fill();
+            }
+        });
+
+        /* shooting stars */
+        if (Math.random() < 0.004) {
+            shooters.push({
+                x: Math.random() * canvas.width * 0.65,
+                y: Math.random() * canvas.height * 0.45,
+                len: Math.random() * 110 + 55,
+                sp:  Math.random() * 9 + 4,
+                a:   1,
+            });
+        }
+        shooters = shooters.filter(s => s.a > 0);
+        shooters.forEach(s => {
+            ctx.save();
+            ctx.translate(s.x, s.y);
+            ctx.rotate(Math.PI / 4);
+            const g = ctx.createLinearGradient(0, 0, s.len, 0);
+            g.addColorStop(0, `rgba(255,255,255,${s.a})`);
+            g.addColorStop(1, 'transparent');
+            ctx.strokeStyle = g;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(s.len, 0);
+            ctx.stroke();
+            ctx.restore();
+            s.x += s.sp; s.y += s.sp; s.a -= 0.014;
+        });
+
+        requestAnimationFrame(draw);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+    draw();
+})();
+
+
+/* =====================================================
+   2. POPULATE SELECTS
+   ===================================================== */
+(function () {
+    const now = new Date();
+    const yEl = document.getElementById('sel-year');
+    const mEl = document.getElementById('sel-month');
+    const dEl = document.getElementById('sel-day');
+
+    yEl.innerHTML = '<option value="">年</option>';
+    for (let y = now.getFullYear(); y >= 1930; y--) {
+        yEl.innerHTML += `<option value="${y}">${y}年</option>`;
+    }
+    mEl.innerHTML = '<option value="">月</option>';
+    for (let m = 1; m <= 12; m++) {
+        mEl.innerHTML += `<option value="${m}">${m}月</option>`;
+    }
+    dEl.innerHTML = '<option value="">日</option>';
+    for (let d = 1; d <= 31; d++) {
+        dEl.innerHTML += `<option value="${d}">${d}日</option>`;
+    }
+})();
+
+
+/* =====================================================
+   3. FORTUNE DATA
+   ===================================================== */
+const ZODIACS = [
+    {
+        name:'山羊座', sym:'♑', range:[[12,22],[1,19]],
+        colors:['ダークグリーン','ネイビー','ブラック'],
+        hex:['#2d5a27','#1a2a4a','#101010'],
+        items:['手帳','腕時計','ブラックオニキス','革製品'],
+    },
+    {
+        name:'水瓶座', sym:'♒', range:[[1,20],[2,18]],
+        colors:['エレクトリックブルー','シルバー','バイオレット'],
+        hex:['#1a6fff','#b8c4cc','#7b3fa0'],
+        items:['ガジェット','ブルートパーズ','星座チャート','ユニーク雑貨'],
+    },
+    {
+        name:'魚座',   sym:'♓', range:[[2,19],[3,20]],
+        colors:['シーグリーン','ラベンダー','パールホワイト'],
+        hex:['#2e8b57','#c8a0f0','#f0f0f8'],
+        items:['アクアマリン','香水','ムーンストーン','シルクスカーフ'],
+    },
+    {
+        name:'牡羊座', sym:'♈', range:[[3,21],[4,19]],
+        colors:['スカーレット','オレンジレッド','ゴールド'],
+        hex:['#cc1c1c','#e84820','#d4a017'],
+        items:['ルビー','スポーツウェア','レッドアイテム','ダイヤモンド'],
+    },
+    {
+        name:'牡牛座', sym:'♉', range:[[4,20],[5,20]],
+        colors:['エメラルドグリーン','ローズピンク','クリーム'],
+        hex:['#2e8b57','#e8749a','#fff8e8'],
+        items:['エメラルド','ハンドクリーム','グルメギフト','フラワー'],
+    },
+    {
+        name:'双子座', sym:'♊', range:[[5,21],[6,21]],
+        colors:['イエロー','スカイブルー','シルバー'],
+        hex:['#f5d020','#87ceeb','#b8c4cc'],
+        items:['本','ノートブック','シトリン','ペアアイテム'],
+    },
+    {
+        name:'蟹座',   sym:'♋', range:[[6,22],[7,22]],
+        colors:['シルバー','パールホワイト','シーブルー'],
+        hex:['#b8c4cc','#f4f0ff','#3a7bd5'],
+        items:['ムーンストーン','アンティーク小物','キッチングッズ','パール'],
+    },
+    {
+        name:'獅子座', sym:'♌', range:[[7,23],[8,22]],
+        colors:['ゴールド','ロイヤルパープル','サンオレンジ'],
+        hex:['#d4a017','#7030a0','#f5821f'],
+        items:['ゴールドジュエリー','タイガーアイ','サングラス','サファイア'],
+    },
+    {
+        name:'乙女座', sym:'♍', range:[[8,23],[9,22]],
+        colors:['オリーブグリーン','ネイビー','ベージュ'],
+        hex:['#6b8e23','#1a2a4a','#d4b896'],
+        items:['ジャスパー','手帳','ハーブティー','ホワイトクリスタル'],
+    },
+    {
+        name:'天秤座', sym:'♎', range:[[9,23],[10,23]],
+        colors:['ローズピンク','スカイブルー','ラベンダー'],
+        hex:['#ffb6c1','#87ceeb','#e8d5ff'],
+        items:['オパール','香水','バランスチャーム','ペアアクセサリー'],
+    },
+    {
+        name:'蠍座',   sym:'♏', range:[[10,24],[11,22]],
+        colors:['ダークレッド','ブラック','ディープパープル'],
+        hex:['#8b0000','#101010','#3d0060'],
+        items:['ガーネット','ブラックオニキス','ミステリー小説','ダークチョコ'],
+    },
+    {
+        name:'射手座', sym:'♐', range:[[11,23],[12,21]],
+        colors:['ターコイズ','パープル','ゴールデンオレンジ'],
+        hex:['#40e0d0','#7b3fa0','#f5a623'],
+        items:['ターコイズ','地図','旅行グッズ','アメジスト'],
+    },
+];
+
+const RANK_LABEL = { 5:'大 吉', 4:'吉', 3:'中 吉', 2:'小 吉', 1:'末 吉' };
+
+const OVERALL_MSG = {
+    5: [
+        '今日は宇宙のエネルギーがあなたに最高潮に注がれています。直感を信じ、積極的に行動しましょう。',
+        '満天の星があなたを祝福しています。新しい出会いや発見が待っています。心を開いて進みましょう。',
+        '運命の歯車がすべて揃った一日です。大切なことに取り組む絶好のチャンス。',
+    ],
+    4: [
+        '星の光があなたの道を明るく照らしています。少し背伸びしてみると素敵なことが起こりそうです。',
+        '宇宙からの追い風を感じる一日。チャレンジしたいことがあれば今日がその日です。',
+        '良い縁が巡ってくる予感。積極的にコミュニケーションを取ることで運気がさらに高まります。',
+    ],
+    3: [
+        '穏やかな星の流れの一日。焦らず丁寧に過ごすことで、着実に運気が積み重なります。',
+        '今日はバランスを意識して過ごしましょう。急ぎすぎず、立ち止まって周囲を見渡して。',
+        '平和な一日が待っています。日常の小さな幸せに目を向けると満足感が高まります。',
+    ],
+    2: [
+        '少しエネルギーが低下気味です。無理をせず休息も大切に。明日に向けて英気を養って。',
+        '今日は守りに徹するのが賢明。慎重な行動が後の幸運につながります。',
+        '星がやや曇りがちですが、雲の向こうには必ず光があります。自分のペースで。',
+    ],
+    1: [
+        '今日は特別な注意が必要な一日。重要な決断は明日以降に持ち越しましょう。',
+        '静かに過ごすことが吉の一日。内省する時間を作ることで新たな気づきが生まれます。',
+        '今日は種まきをする日と思って、ゆっくりと準備を整えましょう。',
+    ],
+};
+
+const ZODIAC_MSG = {
+    '牡羊座': ['あなたの情熱が今日の最大の武器です。','直感に従って行動することで道が開けます。','リーダーシップを発揮するチャンスが訪れます。'],
+    '牡牛座': ['穏やかさの中に強さがあります。','美しいものに触れることで運気が上がります。','着実な一歩が大きな実を結びます。'],
+    '双子座': ['言葉に宿る力を信じてください。','コミュニケーションが思わぬ幸運を呼び込みます。','好奇心が新しい扉を開きます。'],
+    '蟹座':   ['あなたの優しさが周囲に幸せを届けます。','家族や親しい人との絆が力の源です。','感性を大切に行動しましょう。'],
+    '獅子座': ['あなたの輝きが最大限に発揮される時。','自信を持って前に出てください。','太陽のような存在感が周囲を引き付けます。'],
+    '乙女座': ['細部への注意が奇跡を生みます。','丁寧な仕事ぶりが高く評価されます。','分析力と直感のバランスが鍵です。'],
+    '天秤座': ['美と調和があなたの幸運のキーワードです。','バランスを保つことで全てがうまくいきます。','人との繋がりが素晴らしい展開をもたらします。'],
+    '蠍座':   ['深い洞察力が真実を明らかにします。','変容を恐れずに受け入れてください。','情熱と意志の力で不可能を可能にします。'],
+    '射手座': ['冒険心が素晴らしい発見へと導きます。','広い視野を持つことで道が開けます。','楽観的な姿勢が幸運を引き寄せます。'],
+    '山羊座': ['忍耐と努力が報われる時が近づいています。','誠実さと責任感があなたの最大の強みです。','地道な積み重ねが大きな成果を生みます。'],
+    '水瓶座': ['革新的なアイデアが新しい可能性を切り開きます。','独自の視点が世界を変える力を持っています。','未来を見据えた行動が運気を高めます。'],
+    '魚座':   ['感受性と想像力があなたの宝物です。','夢に近い現実が待っています。','直感に従うことで宇宙との繋がりを感じられます。'],
+};
+
+const GENDER_MSG = {
+    male:   'あなたの決断力と行動力がさらなる幸運を呼び込む一日です。',
+    female: 'あなたの感性と包容力が周囲に温かさをもたらす一日です。',
+    other:  'あなた自身の個性と独自性がそのまま武器になる一日です。',
+};
+
+
+/* =====================================================
+   4. FORTUNE LOGIC
+   ===================================================== */
+function hashCode(str) {
+    let h = 0;
+    for (let i = 0; i < str.length; i++) {
+        h = (Math.imul(31, h) + str.charCodeAt(i)) | 0;
+    }
+    return Math.abs(h);
+}
+
+function makeRng(seed) {
+    let s = seed >>> 0;
+    return () => {
+        s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+        return s / 0xffffffff;
+    };
+}
+
+function getZodiac(m, d) {
+    const md = m * 100 + d;
+    if (md >= 1222 || md <= 119) return ZODIACS[0];
+    if (md <= 218) return ZODIACS[1];
+    if (md <= 320) return ZODIACS[2];
+    if (md <= 419) return ZODIACS[3];
+    if (md <= 520) return ZODIACS[4];
+    if (md <= 621) return ZODIACS[5];
+    if (md <= 722) return ZODIACS[6];
+    if (md <= 822) return ZODIACS[7];
+    if (md <= 922) return ZODIACS[8];
+    if (md <= 1023) return ZODIACS[9];
+    if (md <= 1122) return ZODIACS[10];
+    return ZODIACS[11];
+}
+
+function lifePathNum(y, m, d) {
+    let sum = [...`${y}${m}${d}`].reduce((a, c) => a + +c, 0);
+    while (sum > 9) { sum = [...`${sum}`].reduce((a, c) => a + +c, 0); }
+    return sum || 9;
+}
+
+function rollRating(rng) {
+    const r = rng();
+    if (r < 0.07) return 1;
+    if (r < 0.20) return 2;
+    if (r < 0.52) return 3;
+    if (r < 0.82) return 4;
+    return 5;
+}
+
+function generateFortune(year, month, day, gender) {
+    const now   = new Date();
+    const today = `${now.getFullYear()}${now.getMonth()+1}${now.getDate()}`;
+    const seed  = hashCode(`${year}|${month}|${day}|${gender}|${today}`);
+    const rng   = makeRng(seed);
+
+    const zodiac  = getZodiac(month, day);
+    const lpn     = lifePathNum(year, month, day);
+
+    const overall = rollRating(rng);
+    const love    = rollRating(rng);
+    const work    = rollRating(rng);
+    const money   = rollRating(rng);
+    const health  = rollRating(rng);
+
+    const ci  = Math.floor(rng() * zodiac.colors.length);
+    const ii  = Math.floor(rng() * zodiac.items.length);
+    const num = Math.floor(rng() * 9) + 1;
+
+    const msgs = OVERALL_MSG[overall];
+    const omsg = msgs[Math.floor(rng() * msgs.length)];
+    const zmsg = ZODIAC_MSG[zodiac.name][Math.floor(rng() * 3)];
+    const gmsg = GENDER_MSG[gender];
+
+    return {
+        zodiac, lpn,
+        overall, love, work, money, health,
+        luckyColor: zodiac.colors[ci],
+        luckyHex:   zodiac.hex[ci],
+        luckyItem:  zodiac.items[ii],
+        luckyNum:   num,
+        overallMsg: omsg,
+        dailyMsg:   `${zmsg}\n\n${gmsg}`,
+    };
+}
+
+
+/* =====================================================
+   5. RENDER HELPERS
+   ===================================================== */
+function starsHTML(n, cls) {
+    let h = '';
+    for (let i = 1; i <= 5; i++) {
+        h += `<span class="${i <= n ? 's-on' : 's-off'}">${i <= n ? '★' : '☆'}</span>`;
+    }
+    document.getElementById(cls).innerHTML = h;
+}
+
+function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+
+/* =====================================================
+   6. EVENT HANDLERS
+   ===================================================== */
+document.getElementById('btn-fortune').addEventListener('click', () => {
+    const y = +document.getElementById('sel-year').value;
+    const m = +document.getElementById('sel-month').value;
+    const d = +document.getElementById('sel-day').value;
+    const gEl = document.querySelector('input[name="gender"]:checked');
+
+    if (!y || !m || !d) {
+        alert('生年月日をすべて選択してください');
+        return;
+    }
+    if (!gEl) {
+        alert('性別を選択してください');
+        return;
+    }
+
+    const overlay = document.getElementById('loadingOverlay');
+    overlay.classList.add('active');
+
+    setTimeout(() => {
+        const f = generateFortune(y, m, d, gEl.value);
+
+        /* header */
+        document.getElementById('r-symbol').textContent = f.zodiac.sym;
+        document.getElementById('r-zodiac').textContent = f.zodiac.name;
+        const gLabel = { male:'男性', female:'女性', other:'その他' }[gEl.value];
+        document.getElementById('r-meta').textContent =
+            `${y}年${m}月${d}日生まれ ・ ${gLabel} ・ ライフパス ${f.lpn}`;
+
+        /* overall */
+        starsHTML(f.overall, 'r-overall-stars');
+        const rnk = document.getElementById('r-rank');
+        rnk.textContent  = RANK_LABEL[f.overall];
+        rnk.className    = `rank-badge rank-${f.overall}`;
+        document.getElementById('r-overall-msg').textContent = f.overallMsg;
+
+        /* categories */
+        starsHTML(f.love,   'r-love');
+        starsHTML(f.work,   'r-work');
+        starsHTML(f.money,  'r-money');
+        starsHTML(f.health, 'r-health');
+
+        /* lucky */
+        const dot = `<span class="color-dot" style="background:${f.luckyHex};box-shadow:0 0 8px ${f.luckyHex};"></span>`;
+        document.getElementById('r-color').innerHTML = dot + f.luckyColor;
+        document.getElementById('r-item').textContent = f.luckyItem;
+        document.getElementById('r-num').textContent  = f.luckyNum;
+
+        /* daily message */
+        document.getElementById('r-msg').innerHTML =
+            f.dailyMsg.replace(/\n\n/g, '<br><br>');
+
+        overlay.classList.remove('active');
+        showPage('page-result');
+    }, 1800);
+});
+
+document.getElementById('btn-back').addEventListener('click', () => {
+    showPage('page-input');
+});
+</script>
+</body>
+</html>
